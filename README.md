@@ -144,9 +144,9 @@ VITE_PROXY_BASE=http://localhost:8799 pnpm build && pnpm preview
 
 舊版一開頁就是全部面板，手機要碌好耐才搵到想睇嘅嘢。v3 把資訊分成三層：
 
-1. **首頁只做三件事**：搜尋、揀模式（巴士／輕鐵／西鐵）、睇兩張可展開細卡（道路消息／交通消息）。
+1. **首頁只做兩件事**：揀模式（巴士／輕鐵／西鐵）、睇兩張可展開細卡（道路消息／交通消息）。
 2. **每個模式一個 view**：`#bus`、`#lrt`、`#tml` 各自顯示原本嘅到站面板；用 hash 路由，GitHub Pages 唔需要 rewrite，直接開 `/#bus` 都唔會 404。
-3. **搜尋**：輸入地區、街道或站名（例如「屯門」「青山公路」「兆康」），即刻列出步行／短途範圍內嘅巴士站、輕鐵站、西鐵站，按直線距離排序；一按就跳去對應模式，並自動選好該站。另有「⌖ 我附近」用 GPS 做中心。
+3. **搜尋（v4 起放喺各模式頁）**：輸入地區、街道或站名（例如「屯門」「青山公路」「兆康」），即刻列出該模式附近嘅站，按直線距離排序；一按就選好該站。另有「⌖ 我附近」用 GPS 做中心。
 
 道路同交通消息改用原生 `<details>` 細卡：收合時只佔一行，顯示即時摘要（例如「屯門公路 76 km/h・暢順」）；撳開才見完整清單同「查看比對詳情」／「查看全部消息」。
 
@@ -155,12 +155,20 @@ VITE_PROXY_BASE=http://localhost:8799 pnpm build && pnpm preview
 - 屯馬綫 5 站、輕鐵全部站：沿用 `src/config.ts` 嘅座標，同 GPS 自動選站用同一份資料。
 - 巴士 1,013 站：`src/data/stops.json`，由 `tools/build-stop-index.mjs` 讀九巴公開站點資料產生（其餘 2 個舊站冇座標，已略過，唔會亂估）。
 - 街道／地區代表點：`src/data/places.json`，由 `tools/build-places-index.mjs` 喺 build 時查 OpenStreetMap Nominatim（ODbL）產生；青山公路等長街會保留多段代表點，搜尋時揀最接近你嘅一段。
-- 兩個資料檔都是 lazy chunk，首頁唔會下載；第一次聚焦搜尋列或閒置時才預載。
-- 搜尋半徑：巴士 800 米、輕鐵 1.5 公里、西鐵 4 公里。距離全部係直線距離，UI 有寫明；半徑以外唔會列出。
+- 兩個資料檔都是 lazy chunk，首頁唔會下載；第一次聚焦模式頁搜尋列或閒置時才預載。
+- 搜尋半徑：巴士 600 米、輕鐵 1.5 公里、西鐵 4 公里。距離全部係直線距離，UI 有寫明；半徑以外唔會列出。
 - 所有搜尋都在瀏覽器內完成，唔會將搜尋字眼送去任何伺服器。
 - 同名巴士站（例如同一條邨嘅南北行）只保留最近一個，避免清單被同一站名洗版；要搵另一個方向，入到巴士頁再揀。
 
 `test/search.test.ts` 用固定 fixture 測站名優先、長街選段、同名巴士站去重、半徑與「搵唔到就回 null」。
+
+---
+## v4：搜尋搬入模式頁、巴士跟隨位置街道、移除常用站點
+
+- **搜尋列搬入三個模式頁**：首頁唔再顯示搜尋；巴士／輕鐵／西鐵頁各自有一條，結果只顯示該模式嘅站（例如喺輕鐵頁搵「天水圍」只會列輕鐵站），唔會撈埋其他交通工具。
+- **巴士「自動」改為跟隨位置附近街道**：唔再跟輕鐵站。有 GPS 時用 OpenStreetMap 街道代表點搵最近你嘅街（例如「青山公路」），再列出 600 米內最近嘅巴士站；未定位會顯示「用我位置」提示，唔會亂指一個站。
+- **移除「我的常用站點」面板**：收藏功能一併移除，`ui/misc.ts` 已刪除。
+- 巴士站 ETA 由 Worker 聚合，仍然係一個請求拎齊附近幾個站。
 
 ---
 ## 想改嘢？改呢幾個檔案
@@ -185,7 +193,7 @@ VITE_PROXY_BASE=http://localhost:8799 pnpm build && pnpm preview
 
 > ⚠️ 加屯馬綫站要**兩邊改**：`src/config.ts` 的 `TML_STATIONS`，同 `worker/src/index.js` 的 `TML_STATIONS` 白名單。輕鐵站就唔需要改 Worker。
 
-改完跑 `pnpm check`（型別 + 82 個測試 + build）；測試會即刻話你知有冇改壞。
+改完跑 `pnpm check`（型別 + 86 個測試 + build）；測試會即刻話你知有冇改壞。
 
 ---
 ## 快速開始
@@ -221,7 +229,7 @@ VITE_PROXY_BASE=https://<你的-worker>.workers.dev
 更新流程：
 
 ```bash
-pnpm check        # 型別 + 82 個測試 + build
+pnpm check        # 型別 + 86 個測試 + build
 pnpm deploy:docs  # build → 複製到 docs/ → commit → push main
 ```
 
@@ -305,6 +313,7 @@ src/
   config.ts          ⚙️ 所有可調參數：車站、巴士站、道路、限速、門檻、刷新間隔、Proxy
   main.ts            組裝：store + scheduler + 6 個 job + 路由 + 搜尋 + 事件綁定
   data/
+    index.ts         共用 lazy loader（搜尋列同巴士跟隨位置都用）
     stops.json       1,013 個九巴站座標（build 時產生，lazy chunk）
     places.json      街道／地區代表點（OSM Nominatim，lazy chunk）
   api/               client（逾時/abort）、mtr、lrt、bus、roads、weather、traffic、types
@@ -319,7 +328,7 @@ src/
     search.ts        搜尋索引、站名比對、最近錨點、附近交通半徑（零 import，可測試）
   ui/                每個面板一個 render 函式，只讀 state 唔改 state
     router.ts        hash 路由：home / bus / lrt / tml / sources
-    search.ts        搜尋列、結果清單、我附近、跳去對應模式
+    search.ts        每個模式頁的搜尋列、結果清單、我附近
     home.ts          首頁細卡摘要（車速、最新消息）
   lib/               dom（安全建構）、svg、format（時間/分鐘）、validate（執行期驗證）
   push.ts            Web Push 訂閱／取消（三態，未設定會如實降級）
@@ -331,7 +340,7 @@ tools/worker-harness.mjs  用 node 直接跑 Worker 程式碼（本地開發用�
 tools/build-stop-index.mjs   九巴站點 → src/data/stops.json
 tools/build-places-index.mjs OSM Nominatim → src/data/places.json
 public/              sw.js、manifest.webmanifest、icons
-test/                82 個 node:test 單元測試（13 個檔案）
+test/                86 個 node:test 單元測試（13 個檔案）
 ```
 
 ### 資料流
@@ -406,7 +415,7 @@ v1 只有「有／無」，所以只能永遠顯示「載入中…」。
 - **直線距離**不是步行／行車距離，UI 有標明。
 - **巴士只有九巴。** 龍運、城巴、港鐵巴士未接入。
 - **搜尋街道索引只收錄主要街道**（清單在 `tools/build-places-index.mjs`），未收錄所有小巷；巴士站座標是 build 時快照，九巴搬站後要重跑工具。
-- **搜尋半徑以外唔會列出**：巴士 800 米、輕鐵 1.5 公里、西鐵 4 公里；寧願講「附近冇」都唔會拉遠距離誤導。
+- **搜尋半徑以外唔會列出**：巴士 600 米、輕鐵 1.5 公里、西鐵 4 公里；寧願講「附近冇」都唔會拉遠距離誤導。
 - **MTR API 偶爾 429。** 有單次重試 + 退避，但同時開很多 tab 仍可能被限流。
 - **推送需要設定 VAPID + KV。** 未設定時只會頁面內通知。
 - 部分車站失敗時，該站會顯示「暫時取不到班次，稍後自動重試」。

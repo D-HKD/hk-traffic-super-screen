@@ -121,13 +121,25 @@ import type { MapApp } from '../ui/location.ts';
 export interface UiState {
   readonly night: boolean;
   readonly filter: AlertFilter;
-  readonly favorites: readonly string[];
   /** 輕鐵面板目前選中的站號（例如 500）。 */
   readonly lrtStation: string;
-  /** 巴士面板：'auto' = 跟隨輕鐵站；否則係九巴站號。 */
+  /** 巴士面板：'auto' = 跟隨我位置附近街道；否則係九巴站號。 */
   readonly busStop: string;
   /** 「在地圖開啟」用邊個 App。 */
   readonly mapApp: MapApp;
+}
+
+/** 巴士「跟隨我位置」時，附近街道同巴士站（由 main 的 bus job 計算）。 */
+export interface NearbyBusStop {
+  readonly id: string;
+  readonly name: string;
+  readonly meters: number;
+}
+
+export interface BusNearby {
+  readonly located: boolean;
+  readonly street: string | null;
+  readonly stops: readonly NearbyBusStop[];
 }
 
 export interface PortArrival {
@@ -149,4 +161,5 @@ export interface AppState {
   readonly traffic: Slice<readonly TrafficItem[]>;
   readonly gps: GpsState;
   readonly ui: UiState;
+  readonly busNearby: BusNearby;
 }

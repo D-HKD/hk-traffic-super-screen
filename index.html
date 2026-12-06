@@ -56,20 +56,6 @@
 </div>
 
 <section id="view-home" class="view" data-view="home">
-  <div class="search-hero panel">
-    <div class="search-box">
-      <span class="search-icon" aria-hidden="true">⌕</span>
-      <input id="search-input" type="search" placeholder="輸入地區、街道或站名，例如：屯門、青山公路" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="搜尋地區、街道或站名">
-      <button id="search-clear" class="search-clear" type="button" aria-label="清除搜尋" hidden>×</button>
-      <button id="search-gps" class="search-gps" type="button"><span aria-hidden="true">⌖</span> 我附近</button>
-    </div>
-    <div id="search-chips" class="search-chips" aria-label="熱門搜尋">
-      <button type="button" data-query="屯門">屯門</button><button type="button" data-query="元朗">元朗</button><button type="button" data-query="天水圍">天水圍</button><button type="button" data-query="兆康">兆康</button><button type="button" data-query="青山公路">青山公路</button>
-    </div>
-  </div>
-
-  <div id="search-results" class="search-results" hidden></div>
-
   <div id="home-main">
     <div class="mode-grid" id="mode-grid">
       <button class="mode-card mode-bus" type="button" data-mode="bus">
@@ -148,54 +134,92 @@
 
 <section id="view-bus" class="view" data-view="bus" hidden>
   <a class="back-link" href="#home">← 返首頁</a>
-  <div class="mode-layout mode-layout--narrow">
-    <article class="panel bus-panel">
-      <header class="panel-head"><div class="line-title"><span class="line-icon" id="bus-art" aria-hidden="true"></span><div><h3>巴士 <i>KMB</i></h3><small>跟住你選中嘅輕鐵站</small></div></div><span class="live-dot" id="bus-badge">未連線</span></header>
-      <div class="lrt-picker bus-picker">
-        <label for="bus-stop">巴士站</label>
-        <select id="bus-stop" aria-label="選擇巴士站"><option value="auto">自動（跟隨輕鐵站）</option></select>
-        <span class="lrt-hint" id="bus-count">1015 個站</span>
-      </div>
-      <p class="source-note bus-stops" id="bus-stops">—</p>
-      <div id="bus-list" class="bus-list"></div>
-      <div class="nlb-block" id="nlb-block">
-        <div class="nlb-head"><span>口岸線（往深圳灣）</span><small>NLB ＋ 城巴</small></div>
-        <div id="nlb-list" class="nlb-list"></div>
-      </div>
-      <p class="source-note">九巴／龍運（含機場 A／E 線）＋ 口岸線：B2／B2P（NLB）、B3／B3A／B3X／B3M（城巴）；港鐵巴士未有公開實時 API。</p>
-    </article>
+  <div class="mode-search panel">
+    <div class="search-box">
+      <span class="search-icon" aria-hidden="true">⌕</span>
+      <input class="mode-search-input" type="search" placeholder="搜尋附近巴士站，例如：屯門" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="搜尋附近巴士站">
+      <button class="search-clear" type="button" aria-label="清除搜尋" hidden>×</button>
+      <button class="search-gps" type="button"><span aria-hidden="true">⌖</span> 我附近</button>
+    </div>
+    <div class="search-chips" aria-label="熱門搜尋">
+      <button type="button" data-query="屯門">屯門</button><button type="button" data-query="元朗">元朗</button><button type="button" data-query="天水圍">天水圍</button><button type="button" data-query="青山公路">青山公路</button><button type="button" data-query="洪水橋">洪水橋</button>
+    </div>
+  </div>
+  <div class="mode-search-results search-results" hidden></div>
+  <div class="mode-body">
+    <div class="mode-layout mode-layout--narrow">
+      <article class="panel bus-panel">
+        <header class="panel-head"><div class="line-title"><span class="line-icon" id="bus-art" aria-hidden="true"></span><div><h3>巴士 <i>KMB</i></h3><small>跟住你位置附近嘅街道</small></div></div><span class="live-dot" id="bus-badge">未連線</span></header>
+        <div class="lrt-picker bus-picker">
+          <label for="bus-stop">巴士站</label>
+          <select id="bus-stop" aria-label="選擇巴士站"><option value="auto">自動（跟隨我位置）</option></select>
+          <span class="lrt-hint" id="bus-count">1015 個站</span>
+        </div>
+        <p class="source-note bus-stops" id="bus-stops">—</p>
+        <div id="bus-list" class="bus-list"></div>
+        <div class="nlb-block" id="nlb-block">
+          <div class="nlb-head"><span>口岸線（往深圳灣）</span><small>NLB ＋ 城巴</small></div>
+          <div id="nlb-list" class="nlb-list"></div>
+        </div>
+        <p class="source-note">九巴／龍運（含機場 A／E 線）＋ 口岸線：B2／B2P（NLB）、B3／B3A／B3X／B3M（城巴）；港鐵巴士未有公開實時 API。</p>
+      </article>
+    </div>
   </div>
 </section>
 
 <section id="view-lrt" class="view" data-view="lrt" hidden>
   <a class="back-link" href="#home">← 返首頁</a>
-  <div class="mode-layout mode-layout--narrow">
-    <article class="panel lrt-panel">
-      <header class="panel-head"><div class="line-title"><span class="line-icon" id="lrt-art" aria-hidden="true"></span><div><h3>輕鐵 <i>LRT</i></h3><small>全屯元天 68 個站</small></div></div><span class="live-dot" id="lrt-badge">未連線</span></header>
-      <div class="lrt-picker">
-        <label for="lrt-station">輕鐵站</label>
-        <select id="lrt-station" aria-label="選擇輕鐵站"></select>
-        <span class="lrt-hint" id="lrt-count">68 個站</span>
-      </div>
-      <div id="LRT-eta" class="lrt-list"></div>
-      <div class="lrt-others" id="lrt-others"></div>
-      <p class="source-note lrt-note">路線顏色只為方便辨識，唔係官方路線色。</p>
-    </article>
+  <div class="mode-search panel">
+    <div class="search-box">
+      <span class="search-icon" aria-hidden="true">⌕</span>
+      <input class="mode-search-input" type="search" placeholder="搜尋附近輕鐵站，例如：天水圍" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="搜尋附近輕鐵站">
+      <button class="search-clear" type="button" aria-label="清除搜尋" hidden>×</button>
+      <button class="search-gps" type="button"><span aria-hidden="true">⌖</span> 我附近</button>
+    </div>
+    <div class="search-chips" aria-label="熱門搜尋">
+      <button type="button" data-query="屯門">屯門</button><button type="button" data-query="元朗">元朗</button><button type="button" data-query="天水圍">天水圍</button><button type="button" data-query="兆康">兆康</button><button type="button" data-query="天榮">天榮</button>
+    </div>
+  </div>
+  <div class="mode-search-results search-results" hidden></div>
+  <div class="mode-body">
+    <div class="mode-layout mode-layout--narrow">
+      <article class="panel lrt-panel">
+        <header class="panel-head"><div class="line-title"><span class="line-icon" id="lrt-art" aria-hidden="true"></span><div><h3>輕鐵 <i>LRT</i></h3><small>全屯元天 68 個站</small></div></div><span class="live-dot" id="lrt-badge">未連線</span></header>
+        <div class="lrt-picker">
+          <label for="lrt-station">輕鐵站</label>
+          <select id="lrt-station" aria-label="選擇輕鐵站"></select>
+          <span class="lrt-hint" id="lrt-count">68 個站</span>
+        </div>
+        <div id="LRT-eta" class="lrt-list"></div>
+        <div class="lrt-others" id="lrt-others"></div>
+        <p class="source-note lrt-note">路線顏色只為方便辨識，唔係官方路線色。</p>
+      </article>
+    </div>
   </div>
 </section>
 
 <section id="view-tml" class="view" data-view="tml" hidden>
   <a class="back-link" href="#home">← 返首頁</a>
-  <div class="mode-layout">
-    <article class="panel tml-panel">
-      <header class="panel-head"><div class="line-title"><span class="line-icon" id="tml-art" aria-hidden="true"></span><div><h3>屯馬綫 <i>MTR</i></h3><small>前西鐵綫・屯元天五個站</small></div></div><span class="live-dot" id="tml-badge">未連線</span></header>
-      <div class="tml-strip" id="tml-strip" aria-hidden="true"></div>
-      <div class="station-stack" id="tml-stack"></div>
-    </article>
-    <article class="panel">
-      <div class="mini-head"><b>我的常用站點</b><small>可收藏，記住喺部機</small></div>
-      <div id="favorites"></div>
-    </article>
+  <div class="mode-search panel">
+    <div class="search-box">
+      <span class="search-icon" aria-hidden="true">⌕</span>
+      <input class="mode-search-input" type="search" placeholder="搜尋附近西鐵站，例如：元朗" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="搜尋附近西鐵站">
+      <button class="search-clear" type="button" aria-label="清除搜尋" hidden>×</button>
+      <button class="search-gps" type="button"><span aria-hidden="true">⌖</span> 我附近</button>
+    </div>
+    <div class="search-chips" aria-label="熱門搜尋">
+      <button type="button" data-query="屯門">屯門</button><button type="button" data-query="元朗">元朗</button><button type="button" data-query="天水圍">天水圍</button><button type="button" data-query="兆康">兆康</button><button type="button" data-query="朗屏">朗屏</button>
+    </div>
+  </div>
+  <div class="mode-search-results search-results" hidden></div>
+  <div class="mode-body">
+    <div class="mode-layout mode-layout--narrow">
+      <article class="panel tml-panel">
+        <header class="panel-head"><div class="line-title"><span class="line-icon" id="tml-art" aria-hidden="true"></span><div><h3>屯馬綫 <i>MTR</i></h3><small>前西鐵綫・屯元天五個站</small></div></div><span class="live-dot" id="tml-badge">未連線</span></header>
+        <div class="tml-strip" id="tml-strip" aria-hidden="true"></div>
+        <div class="station-stack" id="tml-stack"></div>
+      </article>
+    </div>
   </div>
 </section>
 

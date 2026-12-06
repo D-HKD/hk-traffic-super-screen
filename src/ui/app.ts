@@ -2,7 +2,6 @@ import type { AppState } from '../api/types.ts';
 import { renderAdvice } from './advice.ts';
 import { renderBus, renderPort } from './bus.ts';
 import { renderHomeSummaries } from './home.ts';
-import { renderFavorites, type FavoritesHandlers } from './misc.ts';
 import { renderLocation } from './location.ts';
 import { renderMessages, renderRoads } from './roads.ts';
 import { renderRail, type RailHandlers } from './rail.ts';
@@ -10,7 +9,6 @@ import { renderSources } from './sources.ts';
 import { renderWeather } from './weather.ts';
 
 export interface AppHandlers {
-  readonly favorites: FavoritesHandlers;
   readonly rail: RailHandlers;
 }
 
@@ -32,6 +30,5 @@ export function renderApp(state: AppState, handlers: AppHandlers): void {
   renderMessages(state.traffic, state.ui.filter);
   renderLocation(state.gps);
   renderSources(state, now);
-  renderFavorites(state, handlers.favorites);
   renderHomeSummaries(state);
 }

@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildSearchIndex,
+  busStopsNear,
   findNearby,
   gpsAnchor,
+  nearestStreet,
   normalizeName,
   resolveQuery,
   searchNearby,
@@ -112,9 +114,9 @@ test('附近交通按距離排序、受半徑限制', () => {
   assert.deepEqual([...meters].sort((a, b) => a - b), meters);
 });
 
-test('800 米以外嘅巴士站唔會當成附近', () => {
+test('600 米以外嘅巴士站唔會當成附近', () => {
   const outcome = findNearby(gpsAnchor({ lat: 22.4445, lon: 114.0296 }), index());
-  // 大棠路站附近 800 米冇巴士站（DDD 喺藍地）。
+  // 大棠路站附近 600 米冇巴士站（DDD 喺藍地）。
   assert.equal(outcome.bus.length, 0);
   assert.equal(outcome.lrt[0]?.name, '大棠路');
   assert.ok((outcome.lrt[0]?.meters ?? 999) < 100);
@@ -124,4 +126,24 @@ test('同名巴士站只保留最近一個，唔會被同一站名洗版', () =>
   const outcome = findNearby(gpsAnchor({ lat: 22.39155, lon: 113.97515 }), index());
   const names = outcome.bus.map((hit) => hit.name);
   assert.equal(names.filter((name) => name === '屯門市中心總站').length, 1);
+});
+
+test('巴士跟隨位置：最近街道用最近嘅代表點', () => {
+  const near = nearestStreet({ lat: 22.4448, lon: 114.0333 }, index());
+  assert.equal(near?.name, '青山公路');
+  assert.ok((near?.meters ?? 999) < 5);
+});
+
+test('巴士跟隨位置：街道太遠就唔亂報街名', () => {
+  assert.equal(nearestStreet({ lat: 22.401, lon: 114.0 }, index(), 100), null);
+});
+
+test('巴士跟隨位置：回傳半徑內最近巴士站並去重', () => {
+  const hits = busStopsNear({ lat: 22.4579, lon: 113.9997 }, index(), 600, 4);
+  assert.deepEqual(hits.map((hit) => hit.id), ['EEE', 'AAA']);
+  assert.equal(hits[0]?.kind, 'bus');
+});
+
+test('巴士跟隨位置：半徑外回空', () => {
+  assert.equal(busStopsNear({ lat: 22.4445, lon: 114.0296 }, index(), 600, 4).length, 0);
 });

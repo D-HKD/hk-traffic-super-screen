@@ -484,3 +484,26 @@
 
 /* hidden 屬性要被樣式尊重（class display 會蓋過 UA 的 [hidden]） */
 [hidden]{display:none!important}
+
+/* ------------------------------------------------------------------ 模式頁搜尋／巴士跟隨位置 */
+
+.mode-search{margin:0 0 var(--gap);padding:12px 14px}
+.mode-search .search-box{max-width:none}
+.mode-search-results{margin-top:2px}
+@media (max-width:700px){
+  .mode-search{padding:9px 10px;margin-bottom:10px}
+}
+
+.bus-empty{display:grid;gap:10px;justify-items:center;padding:24px 16px;text-align:center}
+.bus-empty b{font-size:16px}
+.bus-empty p{max-width:34em;color:var(--muted);font-size:11px;line-height:1.6}
+.bus-empty .wide-btn{width:auto;min-width:180px;margin:2px 0 0;padding:10px 18px}
+
+.station-row.is-hit{animation:station-hit 2.4s ease}
+@keyframes station-hit{
+  0%,100%{background:transparent}
+  15%,70%{background:rgba(50,220,255,.10);box-shadow:inset 3px 0 0 var(--cyan)}
+}
+@media (prefers-reduced-motion:reduce){
+  .station-row.is-hit{animation:none;background:rgba(50,220,255,.10)}
+}

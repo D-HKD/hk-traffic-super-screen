@@ -1,7 +1,6 @@
 import type { AppState, PortArrival } from '../api/types.ts';
 import { loadBusStops } from '../api/bus.ts';
 import { groupByStop } from '../core/bus.ts';
-import { busStopsFor, stationName } from '../core/places.ts';
 import { walkLabel, walkMinutes } from '../core/walk.ts';
 import { byId, h, on, replace, setText } from '../lib/dom.ts';
 import { agoText, etaText, freshness } from '../lib/format.ts';
@@ -137,23 +136,42 @@ export function renderBus(state: AppState, now: Date): void {
   }
 
   const auto = chosen === 'auto';
+  const list = byId('bus-list');
 
   let stops: readonly { id: string; name: string; meters: number }[] = [];
   if (auto) {
-    stops = busStopsFor(state.ui.lrtStation);
-    if (stops.length === 0) {
-      setText(byId('bus-stops'), '未設定附近巴士站');
-    } else {
-      const longest = Math.max(...stops.map((stop) => walkMinutes(stop.meters)));
-      setText(byId('bus-stops'), `${stationName(state.ui.lrtStation)}站附近 ${stops.length} 個巴士站・步行 1-${longest} 分鐘（直線估算）`);
+    const nearby = state.busNearby;
+    if (!nearby.located) {
+      setText(byId('bus-stops'), '未定位');
+      replace(
+        list,
+        h(
+          'div',
+          { class: 'state-empty bus-empty' },
+          h('b', { text: '未知道你在邊度' }),
+          h('p', { text: '巴士「自動」會跟隨你位置附近嘅街道。用一次定位，就會列出最近嘅巴士站。' }),
+          h('button', { class: 'wide-btn', type: 'button', dataset: { action: 'locate' } }, '⌖ 用我位置'),
+        ),
+      );
+      return;
     }
+
+    stops = nearby.stops;
+    if (stops.length === 0) {
+      setText(byId('bus-stops'), nearby.street ? `附近街道：${nearby.street}` : '你附近');
+      replace(list, h('div', { class: 'state-empty', text: '你附近 600 米內冇巴士站' }));
+      return;
+    }
+
+    const longest = Math.max(...stops.map((stop) => walkMinutes(stop.meters)));
+    const where = nearby.street ? `附近街道：${nearby.street}` : '你附近';
+    setText(byId('bus-stops'), `${where}・${stops.length} 個巴士站・步行 1-${longest} 分鐘（直線估算）`);
   } else {
     const label = stopNames.get(chosen) ?? select?.selectedOptions[0]?.textContent ?? chosen;
     stops = [{ id: chosen, name: label, meters: 0 }];
     setText(byId('bus-stops'), `${label}（指定站）`);
   }
 
-  const list = byId('bus-list');
   if (!state.bus.data) {
     if (state.bus.state === 'error') {
       replace(list, h('div', { class: 'state-error', text: state.bus.error ?? '暫時取不到九巴到站資料' }));

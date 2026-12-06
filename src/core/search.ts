@@ -64,7 +64,7 @@ const EARTH_RADIUS_KM = 6371;
 export const NEARBY_RADIUS_M = {
   tml: 4000,
   lrt: 1500,
-  bus: 800,
+  bus: 600,
 } as const;
 
 const NEARBY_LIMIT = {
@@ -413,6 +413,28 @@ export function findNearby(anchor: SearchAnchor, places: readonly SearchPlace[])
     lrt: hitsWithin(anchor.point, places, ['lrt'], NEARBY_RADIUS_M.lrt, NEARBY_LIMIT.lrt),
     bus: hitsWithin(anchor.point, places, ['bus'], NEARBY_RADIUS_M.bus, NEARBY_LIMIT.bus),
   };
+}
+
+/** 最近嘅街名（用 OSM 街道代表點）。搵唔到就回 null，唔會亂作一個街名。 */
+export function nearestStreet(point: GeoPoint, places: readonly SearchPlace[], maxMeters = 1500): { name: string; meters: number } | null {
+  let best: { name: string; meters: number } | null = null;
+  for (const place of places) {
+    if (place.kind !== 'street') continue;
+    const meters = Math.round(haversineKm(point, place.point) * 1000);
+    if (meters > maxMeters) continue;
+    if (!best || meters < best.meters) best = { name: place.name, meters };
+  }
+  return best;
+}
+
+/** 巴士「跟隨我位置」用：最近嘅巴士站（同名只留最近一個）。 */
+export function busStopsNear(
+  point: GeoPoint,
+  places: readonly SearchPlace[],
+  radiusM: number = NEARBY_RADIUS_M.bus,
+  limit: number = NEARBY_LIMIT.bus,
+): NearbyHit[] {
+  return hitsWithin(point, places, ['bus'], radiusM, limit);
 }
 
 /** 一次過完成「查詢 → 錨點 → 附近交通」。查詢唔到就 anchor 係 null。 */

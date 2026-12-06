@@ -11,7 +11,9 @@ import { idleSlice, type AlertFilter, type AppState, type ConnState, type GpsSta
 import { fetchRoadSpeeds } from './api/roads.ts';
 import { fetchWeather } from './api/weather.ts';
 import { SEVERITY_LABEL, roadStatuses, sortByNewest } from './core/messages.ts';
-import { nearestLrtStation, LRT_STATIONS, stationName, busStopsFor } from './core/places.ts';
+import { nearestLrtStation, LRT_STATIONS, stationName } from './core/places.ts';
+import { busStopsNear, nearestStreet } from './core/search.ts';
+import { loadSearchPlaces } from './data/index.ts';
 import { REFRESH_MS } from './config.ts';
 import { currentPushState, subscribePush, unsubscribePush } from './push.ts';
 import { Scheduler } from './core/scheduler.ts';
@@ -26,7 +28,7 @@ import { initLrtPicker } from './ui/rail.ts';
 import { initBusPicker, rememberBusStopName } from './ui/bus.ts';
 import { busIcon, railStrip, trainIcon, tramIcon } from './ui/rail-art.ts';
 import { initRouter, goView } from './ui/router.ts';
-import { initSearch, type SearchController } from './ui/search.ts';
+import { initSearch, type SearchController, type SearchScope } from './ui/search.ts';
 import { registerServiceWorker } from './pwa.ts';
 
 /* ---------------------------------------------------------------- 偏好設定 */
@@ -42,7 +44,6 @@ interface LastFix {
 
 interface Prefs {
   night: boolean;
-  favorites: string[];
   lrtStation: string;
   mapApp: MapApp;
   /**
@@ -79,7 +80,7 @@ function readLastFix(record: Record<string, unknown>): LastFix | null {
 }
 
 function emptyPrefs(): Prefs {
-  return { night: false, favorites: [], lrtStation: DEFAULT_LRT_STATION, lastFix: null, mapApp: 'google' };
+  return { night: false, lrtStation: DEFAULT_LRT_STATION, lastFix: null, mapApp: 'google' };
 }
 
 function loadPrefs(): Prefs {
@@ -89,12 +90,8 @@ function loadPrefs(): Prefs {
     const parsed: unknown = JSON.parse(raw);
     if (typeof parsed !== 'object' || parsed === null) return emptyPrefs();
     const record = parsed as Record<string, unknown>;
-    const favorites = Array.isArray(record['favorites'])
-      ? record['favorites'].filter((code): code is string => typeof code === 'string')
-      : [];
     return {
       night: record['night'] === true,
-      favorites,
       lrtStation: migrateStation(typeof record['lrtStation'] === 'string' ? record['lrtStation'] : DEFAULT_LRT_STATION),
       lastFix: readLastFix(record),
       mapApp: record['mapApp'] === 'amap' ? 'amap' : 'google',
@@ -113,7 +110,7 @@ function savePrefs(state: AppState): void {
   try {
     localStorage.setItem(
       PREF_KEY,
-      JSON.stringify({ night: state.ui.night, favorites: state.ui.favorites, lrtStation: state.ui.lrtStation, lastFix: lastFixOf(state.gps), mapApp: state.ui.mapApp }),
+      JSON.stringify({ night: state.ui.night, lrtStation: state.ui.lrtStation, lastFix: lastFixOf(state.gps), mapApp: state.ui.mapApp }),
     );
   } catch {
     /* 私密模式可能不允許寫入，忽略即可 */
@@ -142,12 +139,13 @@ const store = createStore<AppState>({
         at: new Date(prefs.lastFix.at),
       }
     : { status: 'idle', lat: null, lon: null, accuracyM: null, at: null },
-  ui: { night: prefs.night, filter: 'all', favorites: prefs.favorites, lrtStation: prefs.lrtStation, busStop: 'auto', mapApp: prefs.mapApp },
+  ui: { night: prefs.night, filter: 'all', lrtStation: prefs.lrtStation, busStop: 'auto', mapApp: prefs.mapApp },
+  busNearby: { located: false, street: null, stops: [] },
 });
 
 let chrome: Chrome | null = null;
 let scheduler: Scheduler | null = null;
-let search: SearchController | null = null;
+const searches: SearchController[] = [];
 
 const seenTrafficIds = new Set<string>();
 let firstTrafficLoad = true;
@@ -225,8 +223,10 @@ function applyFix(coords: CapacitorCoords, silent: boolean): void {
     },
   });
   scheduler?.refresh('weather');
+  // 巴士「自動」跟隨我位置附近街道，所以定位一變就要重新搵附近巴士站。
+  if (store.get().ui.busStop === 'auto') scheduler?.refresh('bus');
 
-  // 用真實座標切換到最近的輕鐵站（同時帶動巴士面板）。
+  // 用真實座標切換到最近的輕鐵站（只影響輕鐵面板）。
   const nearest = nearestLrtStation({ lat: coords.latitude, lon: coords.longitude });
   if (nearest.km < 3) selectLrtStation(nearest.station.code, true);
 
@@ -363,26 +363,15 @@ async function togglePush(): Promise<void> {
   );
 }
 
-function toggleFavorite(code: string): void {
-  const state = store.get();
-  const has = state.ui.favorites.includes(code);
-  const favorites = has ? state.ui.favorites.filter((item) => item !== code) : [...state.ui.favorites, code];
-  store.update({ ui: { ...state.ui, favorites } });
-  savePrefs(store.get());
-}
-
 const FILTER_ORDER: readonly AlertFilter[] = ['all', 'latest', 'severe'];
 
 function selectLrtStation(code: string, announce = false): void {
   const state = store.get();
   if (state.ui.lrtStation === code) return;
-  // 巴士面板跟隨選中嘅站，所以要清掉舊站資料，避免短暫顯示錯站班次。
-  const resetBus = state.ui.busStop === 'auto';
-  store.update({ ui: { ...state.ui, lrtStation: code }, lrt: idleSlice(), ...(resetBus ? { bus: idleSlice() } : {}) });
+  store.update({ ui: { ...state.ui, lrtStation: code }, lrt: idleSlice() });
   savePrefs(store.get());
   scheduler?.refresh('lrt');
-  if (resetBus) scheduler?.refresh('bus');
-  if (announce) chrome?.toast('已切換車站', `${stationName(code)}站（巴士同步更新）`);
+  if (announce) chrome?.toast('已切換車站', `${stationName(code)}站`);
 }
 
 function selectBusStop(id: string): void {
@@ -507,19 +496,32 @@ function startJobs(sched: Scheduler): void {
     name: 'bus',
     everyMs: REFRESH_MS.bus,
     async run(signal) {
-      const state = store.get();
-      const chosen = state.ui.busStop;
-      let stops: readonly BusStopRef[];
-      if (chosen === 'auto') {
-        stops = busStopsFor(state.ui.lrtStation);
-      } else {
-        const list = await loadBusStops({ signal });
-        const hit = list.find((stop) => stop.id === chosen);
-        stops = hit ? [{ id: hit.id, name: hit.name }] : [];
-      }
       store.update({ bus: beginLoad(store.get().bus) });
       const started = performance.now();
       try {
+        const state = store.get();
+        const chosen = state.ui.busStop;
+        let stops: readonly BusStopRef[];
+
+        if (chosen === 'auto') {
+          const gps = state.gps;
+          if (gps.lat === null || gps.lon === null) {
+            stops = [];
+            store.update({ busNearby: { located: false, street: null, stops: [] } });
+          } else {
+            const index = await loadSearchPlaces();
+            const point = { lat: gps.lat, lon: gps.lon };
+            const hits = busStopsNear(point, index, 600, 4);
+            const nearby = hits.map((hit) => ({ id: hit.id, name: hit.name, meters: hit.meters }));
+            stops = nearby;
+            store.update({ busNearby: { located: true, street: nearestStreet(point, index)?.name ?? null, stops: nearby } });
+          }
+        } else {
+          const list = await loadBusStops({ signal });
+          const hit = list.find((stop) => stop.id === chosen);
+          stops = hit ? [{ id: hit.id, name: hit.name }] : [];
+        }
+
         const rows = await fetchBusArrivals(stops, new Date(), { signal });
         store.update({ bus: succeed(rows, performance.now() - started) });
       } catch (error) {
@@ -633,6 +635,12 @@ function bindActions(): void {
     scheduler?.refresh('tml');
     chrome?.toast('屯馬綫', `已要求重新整理 ${code}`);
   });
+
+  // 巴士「跟隨我位置」但未定位時，清單入面會有「用我位置」按鈕。
+  on(byId('bus-list'), 'click', (event) => {
+    const target = event.target instanceof Element ? event.target.closest('[data-action="locate"]') : null;
+    if (target) requestGps();
+  });
 }
 
 /* ---------------------------------------------------------------- 啟動 */
@@ -661,32 +669,50 @@ for (const card of Array.from(document.querySelectorAll<HTMLButtonElement>('.mod
   });
 }
 
-search = initSearch({
+/**
+ * 喺西鐵面板捲去指定站，並短暫高亮。
+ * 搜尋結果揀西鐵站時用；面板每 30 秒重繪會清走 class，所以只係短暫提示。
+ */
+function highlightTmlStation(code: string): void {
+  const row = document.querySelector<HTMLElement>(`#tml-stack .station-row[data-code="${code}"]`);
+  if (!row) return;
+  row.scrollIntoView({ block: 'center', behavior: 'auto' });
+  row.classList.add('is-hit');
+  window.setTimeout(() => row.classList.remove('is-hit'), 2600);
+}
+
+const searchHandlers = {
   getGps: () => store.get().gps,
   onLocate: () => requestGps(),
-  onPick: (kind, id, name) => {
-    if (kind === 'bus') {
+  onPick: (scope: SearchScope, id: string, name: string) => {
+    if (scope === 'bus') {
       rememberBusStopName(id, name);
       selectBusStop(id);
-      goView('bus');
       return;
     }
-    if (kind === 'lrt') {
-      selectLrtStation(id);
-      goView('lrt');
+    if (scope === 'lrt') {
+      selectLrtStation(id, true);
       return;
     }
-    goView('tml');
-    chrome?.toast('西鐵', `${name}站`);
+    highlightTmlStation(id);
   },
-  onOpenMap: (label, point) => {
+  onOpenMap: (label: string, point: { readonly lat: number; readonly lon: number }) => {
     const app = store.get().ui.mapApp;
     window.open(pointMapsUrl(point, app, label), '_blank', 'noopener');
   },
-});
+};
 
-initRouter((view) => {
-  if (view !== 'home') search?.close();
+// 搜尋列喺三個模式頁各自一份，結果只顯示該模式嘅站。
+for (const [viewId, scope] of [
+  ['view-bus', 'bus'],
+  ['view-lrt', 'lrt'],
+  ['view-tml', 'tml'],
+] as const) {
+  searches.push(initSearch(byId(viewId), scope, searchHandlers));
+}
+
+initRouter(() => {
+  for (const controller of searches) controller.close();
 });
 
 chrome.setNight(prefs.night);
@@ -716,13 +742,6 @@ void currentPushState().then((state) => {
 });
 
 const appHandlers = {
-  favorites: {
-    toggle: toggleFavorite,
-    refresh: () => {
-      scheduler?.refresh('tml');
-      chrome?.toast('到站', '已要求重新整理');
-    },
-  },
   rail: {
     selectLrtStation,
   },
@@ -730,7 +749,7 @@ const appHandlers = {
 
 store.subscribe((state) => {
   renderApp(state, appHandlers);
-  search?.refresh();
+  for (const controller of searches) controller.refresh();
 
   const conn = computeConn(state);
   if (conn !== state.conn) {
@@ -748,7 +767,7 @@ activeScheduler.start();
 registerServiceWorker(() => chrome?.toast('有新版本', '重新載入即可套用'));
 
 // 搜尋索引（站點座標）喺瀏覽器得閒時預載，第一次打開搜尋列就唔需要等。
-const prefetchSearch = (): void => search?.prefetch();
+const prefetchSearch = (): void => searches[0]?.prefetch();
 if (typeof window.requestIdleCallback === 'function') {
   window.requestIdleCallback(prefetchSearch, { timeout: 4000 });
 } else {
