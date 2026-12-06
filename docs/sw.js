@@ -50,7 +50,7 @@ async function networkFirst(request) {
     const cached = (await cache.match(request)) ?? (await cache.match('./index.html'));
     if (cached) return cached;
     return new Response(
-      '<!doctype html><meta charset="utf-8"><title>離線</title><body style="background:#06111f;color:#f4fbff;font-family:sans-serif;padding:32px"><h1>目前離線</h1><p>未能夠載入交通資料，請檢查網絡後重新整理。</p>',
+      '<!doctype html><meta charset="utf-8"><title>離線</title><body style="background:#faf1d8;color:#3a2f1d;font-family:sans-serif;padding:32px"><h1>目前離線</h1><p>未能夠載入交通資料，請檢查網絡後重新整理。</p>',
       { status: 503, headers: { 'Content-Type': 'text/html;charset=utf-8' } },
     );
   }
