@@ -146,47 +146,8 @@ export function renderMessages(traffic: Slice<readonly TrafficItem[]>, filter: A
   setText(byId('alert-time'), latestAt ? `最近消息 ${clockText(latestAt)}` : '--:--:--');
 }
 
-/** 屯元天相關消息，供首頁「與你有關」卡使用。 */
+/** 屯元天相關消息，供首頁「出行建議」同摘要使用。 */
 export function relevantItems(traffic: Slice<readonly TrafficItem[]>): TrafficItem[] {
   const items = traffic.data ?? [];
   return sortByNewest(items.filter(isRelevantToDistrict));
-}
-
-/** 首頁「與屯元天有關」卡：只顯示真正相關的消息，並如實講「冇」。 */
-export function renderRelevant(traffic: Slice<readonly TrafficItem[]>, filter: AlertFilter): void {
-  const list = byId('personal-alert-list');
-  const relevant = relevantItems(traffic);
-
-  if (!traffic.data) {
-    replace(list, h('div', { class: 'empty', text: traffic.state === 'error' ? '暫時取不到交通消息' : '等待交通消息…' }));
-    return;
-  }
-
-  const filtered =
-    filter === 'severe'
-      ? relevant.filter((item) => item.severity !== 'notice' && item.msgState !== 'reopened')
-      : filter === 'latest'
-        ? relevant.slice(0, 1)
-        : relevant;
-
-  if (filtered.length === 0) {
-    replace(
-      list,
-      h('div', { class: 'empty', text: filter === 'all' ? '屯元天暫時沒有相關交通消息' : '沒有符合篩選條件的消息' }),
-    );
-    return;
-  }
-
-  replace(
-    list,
-    ...filtered.slice(0, 3).map((item) =>
-      h(
-        'div',
-        { class: `personal-alert ${severityClass(item.severity)}` },
-        h('small', { text: timeLabel(item) }),
-        h('b', { text: item.heading }),
-        h('p', { text: truncate(item.content || item.detail, 130) }),
-      ),
-    ),
-  );
 }

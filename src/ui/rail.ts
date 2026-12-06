@@ -214,11 +214,4 @@ export function renderRail(state: AppState, now: Date, handlers: RailHandlers): 
 
   renderLrt(state.lrt, state.ui.lrtStation, handlers);
   setText(byId('lrt-badge'), badgeText(state.lrt, now));
-
-  const latest = [state.tml.updatedAt, state.lrt.updatedAt].reduce<Date | null>((newest, at) => {
-    if (!at) return newest;
-    if (!newest) return at;
-    return at > newest ? at : newest;
-  }, null);
-  setText(byId('rail-update'), latest ? `更新 ${latest.toLocaleTimeString('zh-HK', { hour12: false })}` : '尚未更新');
 }

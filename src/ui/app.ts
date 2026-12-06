@@ -1,9 +1,10 @@
 import type { AppState } from '../api/types.ts';
 import { renderAdvice } from './advice.ts';
 import { renderBus, renderPort } from './bus.ts';
+import { renderHomeSummaries } from './home.ts';
 import { renderFavorites, type FavoritesHandlers } from './misc.ts';
 import { renderLocation } from './location.ts';
-import { renderMessages, renderRelevant, renderRoads } from './roads.ts';
+import { renderMessages, renderRoads } from './roads.ts';
 import { renderRail, type RailHandlers } from './rail.ts';
 import { renderSources } from './sources.ts';
 import { renderWeather } from './weather.ts';
@@ -18,6 +19,7 @@ export interface AppHandlers {
  *
  * store 只在有改動時通知，而且每個 slice 都是獨立 reference，
  * 所以「只改 GPS」不會令到站面板白白重建。
+ * 隱藏緊嘅 view 都會照樣更新，切換過去就係最新資料。
  */
 export function renderApp(state: AppState, handlers: AppHandlers): void {
   const now = new Date();
@@ -28,8 +30,8 @@ export function renderApp(state: AppState, handlers: AppHandlers): void {
   renderWeather(state.weather, now);
   renderRoads(state.traffic, state.roads, now);
   renderMessages(state.traffic, state.ui.filter);
-  renderRelevant(state.traffic, state.ui.filter);
   renderLocation(state.gps);
   renderSources(state, now);
   renderFavorites(state, handlers.favorites);
+  renderHomeSummaries(state);
 }

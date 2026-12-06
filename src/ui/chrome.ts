@@ -46,15 +46,6 @@ export function initChrome(handlers: { onNight(enabled: boolean): void; onNotify
   tick();
   window.setInterval(tick, 1000);
 
-  // 導覽列 active 狀態：只做一次，避免舊版每按一次就重複綁定。
-  const links = document.querySelectorAll<HTMLAnchorElement>('.desktop-nav a, .mobile-nav a');
-  for (const link of links) {
-    on(link, 'click', () => {
-      for (const other of links) other.classList.remove('active');
-      link.classList.add('active');
-    });
-  }
-
   let toastTimer: number | null = null;
   const toast = (title: string, message = ''): void => {
     replace(toastEl, h('b', { text: title }), message ? h('span', { text: message }) : null);

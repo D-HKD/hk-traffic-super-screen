@@ -10,6 +10,13 @@ const STALE_MS = 3 * 60_000;
 const DEAD_MS = 20 * 60_000;
 const PER_STOP = 2;
 
+/** 站號 → 站名。搜尋結果可以喺下拉選單未載入前就選站，所以自己記住個名。 */
+const stopNames = new Map<string, string>();
+
+export function rememberBusStopName(id: string, name: string): void {
+  if (id && name) stopNames.set(id, name);
+}
+
 export interface BusHandlers {
   selectBusStop(id: string): void;
 }
@@ -59,6 +66,7 @@ export function initBusPicker(handlers: BusHandlers): void {
           const option = document.createElement('option');
           option.value = stop.id;
           option.textContent = stop.name;
+          stopNames.set(stop.id, stop.name);
           group.appendChild(option);
         }
         select.appendChild(group);
@@ -116,9 +124,18 @@ export function renderBus(state: AppState, now: Date): void {
   setText(byId('bus-badge'), badgeText(state.bus, now));
 
   const select = document.getElementById('bus-stop') as HTMLSelectElement | null;
-  if (select && select.value !== state.ui.busStop) select.value = state.ui.busStop;
-
   const chosen = state.ui.busStop;
+  if (select) {
+    // 由搜尋結果選站時，下拉選單可能未載入；補一個 option，否則畫面會顯示「自動」但面板係指定站。
+    if (chosen !== 'auto' && !Array.from(select.options).some((option) => option.value === chosen)) {
+      const option = document.createElement('option');
+      option.value = chosen;
+      option.textContent = stopNames.get(chosen) ?? chosen;
+      select.appendChild(option);
+    }
+    if (select.value !== chosen) select.value = chosen;
+  }
+
   const auto = chosen === 'auto';
 
   let stops: readonly { id: string; name: string; meters: number }[] = [];
@@ -131,7 +148,7 @@ export function renderBus(state: AppState, now: Date): void {
       setText(byId('bus-stops'), `${stationName(state.ui.lrtStation)}站附近 ${stops.length} 個巴士站・步行 1-${longest} 分鐘（直線估算）`);
     }
   } else {
-    const label = select?.selectedOptions[0]?.textContent ?? chosen;
+    const label = stopNames.get(chosen) ?? select?.selectedOptions[0]?.textContent ?? chosen;
     stops = [{ id: chosen, name: label, meters: 0 }];
     setText(byId('bus-stops'), `${label}（指定站）`);
   }

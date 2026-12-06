@@ -59,14 +59,19 @@ export const MAP_APP_LABEL: Readonly<Record<MapApp, string>> = {
  * 唔寫嘅話支針會偏移（香港雖然多數無偏移，但帶住最安全）。
  */
 export function mapsUrl(gps: GpsState, app: MapApp = 'google', label = ''): string {
-  const hasFix = gps.lat !== null && gps.lon !== null;
-  if (app === 'amap') {
-    if (!hasFix) return 'https://uri.amap.com/marker?position=114.1694,22.3193&name=%E9%A6%99%E6%B8%AF&coordinate=wgs84&callnative=1';
-    const name = encodeURIComponent(label || '我的位置');
-    return `https://uri.amap.com/marker?position=${gps.lon.toFixed(6)},${gps.lat.toFixed(6)}&name=${name}&coordinate=wgs84&callnative=1`;
+  if (gps.lat === null || gps.lon === null) {
+    if (app === 'amap') return 'https://uri.amap.com/marker?position=114.1694,22.3193&name=%E9%A6%99%E6%B8%AF&coordinate=wgs84&callnative=1';
+    return 'https://www.google.com/maps/search/?api=1&query=%E9%A6%99%E6%B8%AF';
   }
-  if (hasFix) return `https://www.google.com/maps/search/?api=1&query=${gps.lat.toFixed(5)},${gps.lon.toFixed(5)}`;
-  return 'https://www.google.com/maps/search/?api=1&query=%E9%A6%99%E6%B8%AF';
+  return pointMapsUrl({ lat: gps.lat, lon: gps.lon }, app, label || '我的位置');
+}
+
+/** 以任何一點開地圖（搜尋結果用）。 */
+export function pointMapsUrl(point: { readonly lat: number; readonly lon: number }, app: MapApp = 'google', label = ''): string {
+  if (app === 'amap') {
+    return `https://uri.amap.com/marker?position=${point.lon.toFixed(6)},${point.lat.toFixed(6)}&name=${encodeURIComponent(label || '位置')}&coordinate=wgs84&callnative=1`;
+  }
+  return `https://www.google.com/maps/search/?api=1&query=${point.lat.toFixed(5)},${point.lon.toFixed(5)}`;
 }
 
 export function searchUrl(query: string, gps: GpsState): string {

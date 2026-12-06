@@ -1,4 +1,5 @@
 import type { AppState, Slice } from '../api/types.ts';
+import { TML_STATIONS } from '../api/mtr.ts';
 import { byId, h, replace } from '../lib/dom.ts';
 import { agoText, clockText, freshness } from '../lib/format.ts';
 
@@ -28,7 +29,7 @@ export function renderSources(state: AppState, now: Date): void {
     {
       name: '屯馬綫到站（MTR）',
       slice: state.tml,
-      meta: state.tml.error ?? `${tmlCount} / 3 個站有班次資料`,
+      meta: state.tml.error ?? `${tmlCount} / ${TML_STATIONS.length} 個站有班次資料`,
     },
     {
       name: '輕鐵到站（MTR）',

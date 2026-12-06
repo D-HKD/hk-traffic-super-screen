@@ -21,10 +21,12 @@ import { clockText } from './lib/format.ts';
 import { showAdviceDetail } from './ui/advice.ts';
 import { renderApp } from './ui/app.ts';
 import { initChrome, type Chrome, type ModalBlock } from './ui/chrome.ts';
-import { MAP_APP_LABEL, mapsUrl, type MapApp } from './ui/location.ts';
+import { MAP_APP_LABEL, mapsUrl, pointMapsUrl, type MapApp } from './ui/location.ts';
 import { initLrtPicker } from './ui/rail.ts';
-import { initBusPicker } from './ui/bus.ts';
+import { initBusPicker, rememberBusStopName } from './ui/bus.ts';
 import { busIcon, railStrip, trainIcon, tramIcon } from './ui/rail-art.ts';
+import { initRouter, goView } from './ui/router.ts';
+import { initSearch, type SearchController } from './ui/search.ts';
 import { registerServiceWorker } from './pwa.ts';
 
 /* ---------------------------------------------------------------- 偏好設定 */
@@ -145,6 +147,7 @@ const store = createStore<AppState>({
 
 let chrome: Chrome | null = null;
 let scheduler: Scheduler | null = null;
+let search: SearchController | null = null;
 
 const seenTrafficIds = new Set<string>();
 let firstTrafficLoad = true;
@@ -649,6 +652,43 @@ byId('tml-strip').append(railStrip());
 bindActions();
 initLrtPicker({ selectLrtStation });
 initBusPicker({ selectBusStop });
+
+// 三大模式卡：唯一入口。唔用 <a>，因為要喺跳轉前確保資料 slice 已經存在。
+for (const card of Array.from(document.querySelectorAll<HTMLButtonElement>('.mode-card'))) {
+  on(card, 'click', () => {
+    const mode = card.dataset['mode'];
+    if (mode === 'bus' || mode === 'lrt' || mode === 'tml') goView(mode);
+  });
+}
+
+search = initSearch({
+  getGps: () => store.get().gps,
+  onLocate: () => requestGps(),
+  onPick: (kind, id, name) => {
+    if (kind === 'bus') {
+      rememberBusStopName(id, name);
+      selectBusStop(id);
+      goView('bus');
+      return;
+    }
+    if (kind === 'lrt') {
+      selectLrtStation(id);
+      goView('lrt');
+      return;
+    }
+    goView('tml');
+    chrome?.toast('西鐵', `${name}站`);
+  },
+  onOpenMap: (label, point) => {
+    const app = store.get().ui.mapApp;
+    window.open(pointMapsUrl(point, app, label), '_blank', 'noopener');
+  },
+});
+
+initRouter((view) => {
+  if (view !== 'home') search?.close();
+});
+
 chrome.setNight(prefs.night);
 
 // 位置：上次座標會即刻顯示；若權限仍有效，背景靜靜更新（唔會彈提示）。
@@ -690,6 +730,7 @@ const appHandlers = {
 
 store.subscribe((state) => {
   renderApp(state, appHandlers);
+  search?.refresh();
 
   const conn = computeConn(state);
   if (conn !== state.conn) {
@@ -705,3 +746,11 @@ store.subscribe((state) => {
 
 activeScheduler.start();
 registerServiceWorker(() => chrome?.toast('有新版本', '重新載入即可套用'));
+
+// 搜尋索引（站點座標）喺瀏覽器得閒時預載，第一次打開搜尋列就唔需要等。
+const prefetchSearch = (): void => search?.prefetch();
+if (typeof window.requestIdleCallback === 'function') {
+  window.requestIdleCallback(prefetchSearch, { timeout: 4000 });
+} else {
+  window.setTimeout(prefetchSearch, 1500);
+}
