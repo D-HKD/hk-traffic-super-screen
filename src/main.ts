@@ -226,9 +226,9 @@ function applyFix(coords: CapacitorCoords, silent: boolean): void {
   // 巴士「自動」跟隨我位置附近街道，所以定位一變就要重新搵附近巴士站。
   if (store.get().ui.busStop === 'auto') scheduler?.refresh('bus');
 
-  // 用真實座標切換到最近的輕鐵站（只影響輕鐵面板）。
+  // 用真實座標切換到最近的輕鐵站（只影響輕鐵面板）；背景靜靜更新唔彈 toast。
   const nearest = nearestLrtStation({ lat: coords.latitude, lon: coords.longitude });
-  if (nearest.km < 3) selectLrtStation(nearest.station.code, true);
+  if (nearest.km < 3) selectLrtStation(nearest.station.code, !silent);
 
   if (!silent) chrome?.toast('已定位', `±${Math.round(coords.accuracy)} 米`);
 }

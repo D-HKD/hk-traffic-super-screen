@@ -171,6 +171,15 @@ VITE_PROXY_BASE=http://localhost:8799 pnpm build && pnpm preview
 - 巴士站 ETA 由 Worker 聚合，仍然係一個請求拎齊附近幾個站。
 
 ---
+## v5：蜂蜜奶油主題（暖色淺底）
+
+- 全站由深藍改為暖蜂蜜色：奶油底 `#faf1d8`、蜜糖金 `#d99a2b`、深棕文字 `#3a2f1d`。
+- 顏色集中喺 `src/styles/base.css` 的 `:root` 變數（`--bg`、`--panel`、`--cyan`、各 `*-rgb`）；原本寫死嘅深色已換成變數，以後換色只改一組變數。
+- 夜間模式（☾）由「加濾鏡變暗」改為暖色深版：`body.night` 覆寫同一組變數，仍然保留對比同可讀性。
+- PWA 圖示、favicon、`manifest.webmanifest` 的 theme/background color、`index.html` 的 `theme-color` / `color-scheme` 一齊換成淺色。
+- 車站動畫圖示的車身改成蜜糖金，避免在淺底上消失。
+
+---
 ## 想改嘢？改呢幾個檔案
 
 所有「你會想調」的東西都集中在 `src/config.ts`，其他地方只讀它。
@@ -184,6 +193,7 @@ VITE_PROXY_BASE=http://localhost:8799 pnpm build && pnpm preview
 | 調刷新頻率 | `src/config.ts` → `REFRESH_MS` |
 | 換 Worker 位址 | `src/config.ts` → `APP.proxyBase`，或 `.env.local` 的 `VITE_PROXY_BASE`（見 `.env.example`） |
 | 改地區關鍵詞 / 解封字眼 | `src/config.ts` → `DISTRICT_KEYWORDS` / `REOPENED_PATTERNS` |
+| 換主題色（淺色／夜間） | `src/styles/base.css` 的 `:root` 同 `extra.css` 的 `body.night` 變數 |
 | 搜尋範圍／排序 | `src/core/search.ts`（`NEARBY_RADIUS_M`、`NEARBY_LIMIT`、`SUGGESTED_QUERIES`） |
 | 加減可搜尋街道／地區 | `tools/build-places-index.mjs` 的 `STREETS` / `AREAS`，跑 `node tools/build-places-index.mjs` |
 | 更新巴士站座標 | `node tools/build-stop-index.mjs` |
